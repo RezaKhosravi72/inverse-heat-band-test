@@ -1,100 +1,86 @@
-"""The animation: the real plate, fitted with bumps of every width from 0.05 to 0.40. It uses the results of heat.py.
+"""The film: the same 100 readings, fitted with narrow and with wide bumps. It uses the results of heat.py.
 
 python width.py              writes width.mp4 and width.gif (needs ffmpeg)
 python width.py frame 40     writes one frame only, for width number 40 of the list, to frame.png
 """
-import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.colors import LinearSegmentedColormap
 
 HERE = Path(__file__).resolve().parent
-os.chdir(HERE.parents[1])
-sys.path.insert(0, str(HERE.parents[1]))
-import tests as h  # noqa: E402     the code of heat.py and tests.py
+INK, SOFT, BLUE, PALE, RED = "#1b2733", "#6b7683", "#1f5aa6", "#c9dbef", "#8c2341"
+plt.rcParams.update({"font.family": ["Helvetica Neue", "Arial", "DejaVu Sans"], "axes.spines.top": False, "axes.spines.right": False,
+                     "axes.edgecolor": "#9aa3ae", "text.color": INK})
+SECONDS, HOLD_FIRST, HOLD_LAST, FPS = 13, 1.0, 5.0, 24
 
-NAVY, BLUE, PALE, GOLD, RED, GREY = "#0B3156", "#3D6FA5", "#D5E2F1", "#E0A800", "#8C2341", "#78808C"
-HEAT = LinearSegmentedColormap.from_list("heat", ["#0B3156", "#3D6FA5", "#D5E2F1", "#F4CA3E", "#C4502E"])
-plt.rcParams.update({"font.family": "Helvetica Neue", "font.size": 13, "axes.spines.top": False, "axes.spines.right": False,
-                     "axes.edgecolor": "#9AA3AE", "xtick.color": "#555", "ytick.color": "#555", "axes.labelcolor": "#333"})
-SECONDS, HOLD_FIRST, HOLD_LAST, FPS = 14, 1.0, 5.0, 24
-
-# --- the fit for every width, from the results of heat.py
-d = np.load("results/heat.npz")
-W, mean, low, high, true_in = d["widths"], d["width_mean"], d["width_low"], d["width_high"], d["width_true"]
+d = np.load(HERE.parents[1] / "results" / "heat.npz")
+W, mean, low, high, inside = d["widths"], d["width_mean"], d["width_low"], d["width_high"], d["width_true"]
+y_true, f_true = d["y_true"], d["f_true"]
 probable = d["probable"] / d["probable"].max()
-fields = [h.solve_plate(h.bumps(np.linspace(0, 1, h.N_GRID + 2), width) @ c) for width, c in zip(W, d["width_coefficients"])]
+line = np.linspace(0, 1, mean.shape[1])
+centres = np.linspace(0, 1, d["width_coefficients"].shape[1])
 
-# --- the picture: 1280 x 720, with the plate and its wall on the left and one chart on the right
+# --- the picture: 1280 x 720, the bumps and the wall on the left, one chart on the right
 fig = plt.figure(figsize=(12.8, 7.2), dpi=100, facecolor="white")
 sky = fig.add_axes([0, 0, 1, 1])
 sky.set(xlim=(0, 1280), ylim=(0, 720))
 sky.axis("off")
-strip = fig.add_axes([0.04, 0.21, 0.19, 0.50])
-plate = fig.add_axes([0.235, 0.21, 0.281, 0.50])
-chart = fig.add_axes([0.575, 0.37, 0.375, 0.34])
-below = fig.add_axes([0.575, 0.185, 0.375, 0.10], sharex=chart)
+sky.text(60, 672, "How wide should the bumps be?", fontsize=25, weight="bold", va="center")
+width_text = sky.text(1216, 672, "", fontsize=25, weight="bold", color=SOFT, ha="right", va="center")
+message = sky.text(640, 26, "", fontsize=17, weight="bold", color=BLUE, ha="center", va="center")
 
-sky.text(60, 662, "Which width should the bumps have?", fontsize=25, weight="bold", va="center", color=NAVY)
-width_text = sky.text(1216, 662, "", fontsize=25, weight="bold", ha="right", va="center", color=GREY)
-message = sky.text(640, 50, "", fontsize=16, weight="bold", color=NAVY, va="center", ha="center")
-sky.text(173, 545, "temperature of the wall", fontsize=13, ha="center", color="#333")
-sky.text(481, 545, "the plate and its 100 sensors", fontsize=13, ha="center", color="#333")
-sky.fill_between([78, 112], 104, 120, color=PALE)
-sky.text(122, 112, "90 % band", fontsize=12.5, va="center", color="#333")
-sky.plot([238], [112], "o", color=RED, ms=8)
-sky.text(252, 112, "true value, inside", fontsize=12.5, va="center", color="#333")
-sky.plot([420], [112], "o", mfc="white", mec=RED, mew=2, ms=8)
-sky.text(434, 112, "outside", fontsize=12.5, va="center", color="#333")
+sky.text(60, 612, "the wall is a sum of these bumps", fontsize=17, weight="bold", color=SOFT, va="center")
+top = fig.add_axes([60 / 1280, 472 / 720, 660 / 1280, 118 / 720])
+top.set(xlim=(0, 1), ylim=(0, 1.08), xticks=[], yticks=[])
+top.spines["left"].set_visible(False)
+bump_lines = [top.plot([], [], color=BLUE, lw=1.8, alpha=0.75)[0] for _ in centres]
 
-image = plate.imshow(fields[0].T, origin="lower", extent=(0, 1, 0, 1), cmap=HEAT, vmin=-0.6, vmax=0.6, interpolation="bilinear")
-plate.scatter(h.x, h.y, s=7, color="#333", zorder=3)
-plate.set(xlim=(0, 1), ylim=(0, 1))
-plate.axis("off")
-strip.set(xlim=(0.68, -0.12), ylim=(0, 1))                                # the temperature grows to the left
-strip.axis("off")
-strip.axvline(0, color="#C9CED6", lw=1)
-mean_line, = strip.plot([], [], color=NAVY, lw=2.5, zorder=3)
-dots_in, = strip.plot([], [], "o", color=RED, ms=7, mec="white", mew=0.8, zorder=5)
-dots_out, = strip.plot([], [], "o", mfc="white", mec=RED, mew=2, ms=7, zorder=5)
+sky.text(60, 432, "the fitted wall", fontsize=17, weight="bold", color=BLUE, va="center")
+count = sky.text(720, 432, "", fontsize=17, weight="bold", color=RED, ha="right", va="center")
+wall = fig.add_axes([60 / 1280, 112 / 720, 660 / 1280, 300 / 720])
+wall.set(xlim=(0, 1), ylim=(-0.35, 1.0), xticks=[], yticks=[])
+mean_line, = wall.plot([], [], color=BLUE, lw=3, zorder=3)
+dots_in, = wall.plot([], [], "o", color=RED, ms=10, mec="white", mew=1, zorder=5)
+dots_out, = wall.plot([], [], "o", mfc="white", mec=RED, mew=2.6, ms=10, zorder=5)
 area = None
+sky.fill_between([60, 92], 72, 88, color=PALE)
+sky.text(102, 80, "90 % band", fontsize=13, color=SOFT, va="center")
+sky.plot([220], [80], "o", color=RED, ms=9)
+sky.text(234, 80, "true value, inside", fontsize=13, color=SOFT, va="center")
+sky.plot([390], [80], "o", mfc="white", mec=RED, mew=2.4, ms=9)
+sky.text(404, 80, "true value, outside", fontsize=13, color=SOFT, va="center")
 
-chart.set(xlim=(0.05, 0.40), ylim=(0, 1.08), yticks=[0, 0.5, 1])
-chart.set_title("How probable the readings are with this width (largest value = 1)", loc="left", fontsize=13.5, color="#333")
-chart.tick_params(labelbottom=False)
-below.set(ylim=(0, 11), yticks=[0, 10], xlabel="width of a bump")
-below.set_title("True values inside the band, of 10", loc="left", fontsize=13.5, color="#333")
-line_p, = chart.plot([], [], color=NAVY, lw=2.6)
-end_p, = chart.plot([], [], "o", color=NAVY, ms=8)
-line_t, = below.plot([], [], color=RED, lw=2.6, drawstyle="steps-post")
-end_t, = below.plot([], [], "o", color=RED, ms=8)
-label_t = below.text(0, 0, "", color=RED, fontsize=14, weight="bold", va="center")
+sky.text(830, 612, "what the readings prefer", fontsize=17, weight="bold", color=SOFT, va="center")
+chart = fig.add_axes([830 / 1280, 150 / 720, 386 / 1280, 440 / 720])
+chart.set(xlim=(W[0], W[-1]), ylim=(0, 1.08), yticks=[], xticks=[0.1, 0.2, 0.3, 0.4])
+chart.tick_params(length=0, labelsize=13, colors=SOFT, pad=7)
+chart.set_xlabel("width of a bump", fontsize=13, color=SOFT, labelpad=8)
+curve, = chart.plot([], [], color=BLUE, lw=3.4)
+end, = chart.plot([], [], "o", color=BLUE, ms=9, clip_on=False, zorder=5)
 
 
 def draw(k, last=False):
     """The picture for width number k of the list."""
     global area
     width_text.set_text(f"width {W[k]:.2f}")
-    image.set_data(fields[k].T)
+    for bump, centre in zip(bump_lines, centres):
+        bump.set_data(line, np.exp(-0.5 * ((line - centre) / W[k]) ** 2))
     if area is not None:
         area.remove()
-    area = strip.fill_betweenx(h.line, low[k], high[k], color=PALE, lw=0)
-    mean_line.set_data(mean[k], h.line)
-    dots_in.set_data(h.f_true[true_in[k]], h.y_true[true_in[k]])
-    dots_out.set_data(h.f_true[~true_in[k]], h.y_true[~true_in[k]])
-    line_p.set_data(W[:k + 1], probable[:k + 1])
-    end_p.set_data([W[k]], [probable[k]])
-    line_t.set_data(W[:k + 1], true_in[:k + 1].sum(1))
-    end_t.set_data([W[k]], [true_in[k].sum()])
-    label_t.set_position((W[k] + 0.006, true_in[k].sum() + (0 if k < 62 else 2.6)))
-    label_t.set_ha("left" if k < 62 else "right")
-    label_t.set_text(f"{true_in[k].sum()}")
-    message.set_text("The readings prefer wide bumps. But then the band is narrow, and half of the true values are outside." if last else "")
+    area = wall.fill_between(line, low[k], high[k], color=PALE, lw=0)
+    mean_line.set_data(line, mean[k])
+    dots_in.set_data(y_true[inside[k]], f_true[inside[k]])
+    dots_out.set_data(y_true[~inside[k]], f_true[~inside[k]])
+    count.set_text(f"{inside[k].sum()} of {len(y_true)} true values inside")
+    curve.set_data(W[:k + 1], probable[:k + 1])
+    end.set_data([W[k]], [probable[k]])
+    message.set_text("The readings prefer wide bumps. The band is then too narrow for the true wall." if last else "")
 
 
 if __name__ == "__main__":
