@@ -1,0 +1,6 @@
+numpy
+scipy
+matplotlib
+# only for compare.py
+pymc
+arviz

@@ -1,0 +1,244 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[top=1.5cm,bottom=1.6cm,left=1.6cm,right=1.6cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx,booktabs,amsmath,microtype,xcolor,titlesec,enumitem,caption,multicol,array}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../figures/}}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\columnsep}{0.7cm}\setlength{\multicolsep}{4pt}
+\newcommand{\two}{\begin{multicols}{2}}
+\newcommand{\one}{\end{multicols}}
+% a figure in one column; a figure over both columns; two figures side by side over both columns
+\newcommand{\colfig}[3]{\par\smallskip\noindent\begin{minipage}{\columnwidth}\centering\includegraphics[width=\columnwidth]{#1}\captionof{figure}{#2}\label{#3}\end{minipage}\par\smallskip}
+\newcommand{\narrowfig}[3]{\par\smallskip\noindent\begin{minipage}{\columnwidth}\centering\includegraphics[width=0.86\columnwidth]{#1}\captionof{figure}{#2}\label{#3}\end{minipage}\par\smallskip}
+\newcommand{\widefig}[4]{\begin{center}\begin{minipage}{\textwidth}\centering\includegraphics[width=#2\textwidth]{#1}\captionof{figure}{#3}\label{#4}\end{minipage}\end{center}}
+\newcommand{\figs}[6]{\begin{center}\begin{minipage}[b]{0.38\textwidth}\centering\includegraphics[width=\textwidth]{#1}\captionof{figure}{#2}\label{#3}\end{minipage}\hspace{0.05\textwidth}\begin{minipage}[b]{0.46\textwidth}\centering\includegraphics[width=\textwidth]{#4}\captionof{figure}{#5}\label{#6}\end{minipage}\end{center}}
+\begin{document}
+
+{\Large\bfseries Is the band still right when an assumption is wrong?}\\[2pt]
+{\small Reza Khosravi \textbullet{} December 2026 \textbullet{} inverse heat conduction, second version \textbullet{} code: \texttt{heat.py}, tests: \texttt{tests.py}}
+
+\vspace{2pt}
+\textbf{In brief.} The first version inferred the temperature of a wall from 100 sensors inside a plate, with a 90\,\% band.
+That band is right only if the assumptions of the model hold. Here each assumption is made wrong on purpose, on 2000
+made-up plates, and the share of true walls inside the band is counted. Two assumptions about the \emph{errors} can be
+repaired: the noise level and the length over which the errors of neighbouring sensors are related become unknowns, and
+the readings determine both. With twice the noise the band then holds the true wall in 91\,\% of the cases, where the first version
+reached 63\,\%. The assumptions about the \emph{wall} cannot be repaired in this way. If the readings choose the width of the functions
+that build the wall, the test is passed on made-up plates of the model's own kind. But on the real plate four of the ten true values fall outside the band.
+
+\two
+\section{The question}
+
+The plate is the unit square. Three walls are at zero, and the left wall has the unknown temperature $f(y)$. The model of
+the first version has five fixed parts:
+\begin{itemize}
+\item the wall is a sum of 15 Gaussian functions, called bumps here, each of width $\ell=0.15$: $f(y)=\sum_j\alpha_j\exp\bigl(-\tfrac12(y-y_j)^2/\ell^2\bigr)$;
+\item each height $\alpha_j$ has a normal prior with mean zero and standard deviation $\sigma_\alpha=0.5$;
+\item the noise of a reading is normal with the known standard deviation $\sigma=0.02$;
+\item the errors of two sensors are independent;
+\item the sensors are where the data say they are.
+\end{itemize}
+The physics is linear, so the readings are $u=G\alpha+\varepsilon$ with a matrix $G$, and the posterior of $\alpha$ is one
+normal distribution. Each of the five parts can be wrong (Fig.~\ref{fig:cases}). The question of this version: \emph{is the
+90\,\% band still right then, and which change of the model repairs it?}
+
+\one
+\widefig{0_cases}{0.60}{Five ways in which the model can be wrong.}{fig:cases}
+\two
+
+\section{The test}
+
+A plate is made up: heights are drawn from the prior, the plate is computed, and noise is added. The model is fitted to
+these readings, and the true wall is compared with the band at 101 positions. This is repeated for 2000 plates. A 90\,\% band
+is right if it holds the true wall in 90\,\% of the cases. A share between 85 and 95\,\% is counted as right here.
+
+In the first row of Fig.~\ref{fig:tests} the plates are made exactly as the model assumes. In each of the other rows one
+assumption is wrong: the noise is twice as large; the errors of sensors closer than about 0.1 are related; the bumps have the
+width 0.10; the heights are twice as large, so the wall is twice as large; the wall is a sum of sine waves and not of bumps; the sensors are displaced by 0.01.
+
+\section{The change: a fixed number becomes a list}
+
+Take the noise level. The first version fixed it at 0.02. Here it is an unknown with a prior, and a list of 80 values
+between 0.008 and 0.08 stands for it (Fig.~\ref{fig:lists}). For each value on the list everything is as in the first
+version: the posterior of the heights is normal. Two things are new.
+
+\one
+\widefig{0_lists}{0.66}{The fixed noise level becomes a list of values. The readings give each value a weight.}{fig:lists}
+\two
+
+\textbf{How probable are the readings for one value?} Before the readings are seen, they are normal with mean zero and the
+covariance $\sigma^2K+\sigma_\alpha^2GG^{\mathsf T}$: the first term is the noise, the second the walls that the prior allows.
+$K$ holds how strongly the errors of two sensors are related. It is the unit matrix if they are independent, and
+$K_{ij}=\exp\bigl(-\tfrac12 d_{ij}^2/L^2\bigr)$ for sensors at the distance $d_{ij}$ if they are related over the length $L$.
+
+\textbf{The weight of one value.} By Bayes' rule it is the probability of the readings for this value times its prior,
+\[w_k\;\propto\;\mathcal N\bigl(u;\,0,\;\sigma_k^2K+\sigma_\alpha^2GG^{\mathsf T}\bigr)\;\times\;\text{prior}(\sigma_k) .\]
+The weights of the list sum to one. Each value on the list stands for a small interval of noise levels, and prior$(\sigma_k)$ is the prior probability of that interval.
+The posterior of the wall is then the sum of the normal distributions of all list values, each with its weight. The band is read from this
+sum. An unknown length $L$ is treated in the same way, with a list of seven values from 0 to 0.15, so the sum runs over all pairs.
+Nothing is sampled, and the fit takes less than a second. This is the hierarchical model of Wang and Zabaras~[1], in
+the form that Kaipio and Fox~[2] recommend: the unknown setting is summed out, not replaced by its best value.
+
+\one
+\section{What the tests show}
+\begin{center}
+\begin{minipage}[c]{0.50\textwidth}\centering\includegraphics[width=\textwidth]{3_tests}\captionof{figure}{Share of the true walls inside the 90\,\% band, for 2000 made-up plates in each row.}\label{fig:tests}\end{minipage}\hfill
+\begin{minipage}[c]{0.47\textwidth}\centering\small
+\begin{tabular}{@{}l@{\hspace{4pt}}c@{\hspace{5pt}}c@{\hspace{5pt}}c@{\hspace{5pt}}c@{\hspace{5pt}}c@{}}\toprule
+ & first & \multicolumn{4}{c}{unknown in the fit}\\\cmidrule(l){3-6}
+What is wrong in the plates & version & noise & \shortstack{noise,\\length} & \shortstack{noise,\\width} & \shortstack{noise,\\size}\\\midrule
+nothing & 90 & 90 & 91 & 90 & 91\\
+noise twice as large & 63 & \textbf{90} & \textbf{91} & \textbf{90} & \textbf{91}\\
+errors related & 81 & 78 & \textbf{90} & 78 & 79\\
+bumps narrower & 52 & 53 & 54 & \textbf{90} & 68\\
+wall twice as large & 82 & 82 & 83 & \textbf{88} & \textbf{90}\\
+wall made of sines & 45 & 47 & 47 & 66 & 49\\
+sensors displaced & 69 & 74 & 75 & 76 & 74\\\bottomrule
+\end{tabular}
+
+\smallskip\raggedright The same shares for all five models, in \%. Bold: a wrong assumption that the change repairs. ``Size'' is the prior standard deviation $\sigma_\alpha$ of the heights.
+\end{minipage}
+\end{center}
+\two
+
+\textbf{Errors.} An unknown noise level repairs a wrong noise level, and an unknown length repairs related errors. Neither
+change costs much when nothing is wrong: with both, the band of the first row becomes 3\,\% wider.
+
+\textbf{The wall.} An unknown width repairs narrower bumps. An unknown size, which is the prior standard deviation $\sigma_\alpha$ of the heights, repairs larger heights. But these plates
+were made with bumps, by the model that also fits them. Such a test cannot show an error of the model itself; it is known as the inverse
+crime~[4]. The wall of sine waves is the fair test: these walls are the sums of sine waves from Section~2 of the paper of Alghamdi et al.~[3]. There no
+change reaches 85\,\%.
+
+\textbf{The plate.} Displaced sensors are not repaired by any of the changes. This stays an open weak point.
+
+\one
+\section{The real plate}
+\figs{1_noise}{What the 100 real readings say about the noise level.}{fig:noise}{2_wall}{The wall with the noise level and the length unknown. Dashed: the band of the first version.}{fig:wall}
+\two
+
+The readings give a noise level of 0.022, with 90\,\% of the probability between 0.020 and 0.026 (Fig.~\ref{fig:noise}). The value 0.02
+that came with the data lies at the lower end of this range. For the length the readings give a probability of 0.99 that it is 0.025 or less.
+That is less than a third of the distance between two sensors: the errors of the real sensors are not related. The band becomes 11\,\% wider
+than in the first version, and the curve stays where it was (Fig.~\ref{fig:wall}).
+
+Two tests use data that the fit did not see. Every sensor is held back once and predicted from the others. And ten true
+wall values come with the data.
+
+\one
+\begin{center}
+\begin{minipage}[c]{0.47\textwidth}\centering\small
+\begin{tabular}{@{}l@{\hspace{6pt}}c@{\hspace{6pt}}c@{\hspace{6pt}}c@{}}\toprule
+ & standard & held-back & true\\
+ & deviation & readings & values\\
+Unknown in the fit & of the wall & inside, of 100 & inside, of 10\\\midrule
+nothing (first version) & 0.029 & 89 & 10\\
+noise level & 0.032 & 94 & 10\\
+noise level and length & 0.032 & 93 & 10\\
+noise level and size & 0.027 & 94 & \phantom{0}7\\
+noise level and width & 0.024 & 95 & \phantom{0}6\\\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.47\textwidth}\setlength{\parskip}{4pt}
+If the band is right and the 100 readings are independent, the count lies between 84 and 96 in 97\,\% of the cases. So the held-back sensors accept all five models.
+
+The true values do not: with an unknown width or size the band is narrower than that of the first version, and three or four true values lie outside.
+\end{minipage}
+\end{center}
+\two
+
+\section{What the readings cannot repair}
+
+\narrowfig{4_width}{The real plate, fitted with one width after the other. The noise level is unknown in every fit.}{fig:width}
+
+Fig.~\ref{fig:width} shows why true values fall outside the band when the readings choose the width. The readings are about seven times as probable with a width of 0.25 as with 0.15, a mild
+preference. With wide bumps the wall is smooth and the band is narrow: a third narrower with 0.25. Above a width of 0.16 the true values start to fall outside the band, and from 0.20 on
+four or five of the ten are outside (Fig.~\ref{fig:wallwidth}). The held-back sensors do not notice: 93 to 95 of 100 are inside for each of the eight widths that were tried.
+
+The reason is the one that the first version found. Heat conduction smooths: fine detail on the wall fades before it
+reaches the sensors, and the 100 readings determine only about six of the fifteen combinations of the heights. The width and the size
+decide the other nine. The readings say little about a setting whose effect they hardly see. So the final model keeps the width 0.15
+and the size 0.5 as assumptions, and shows what depends on them. What can test them is knowledge from outside the readings, here the ten true values.
+The ten values lie close together in three groups, and neighbouring values test nearly the same thing. So they count as about three independent tests, not ten: a hint, not a proof.
+
+\one
+\widefig{5_wall_width}{0.66}{Left: the width of the first version. Right: the width 0.25, which the readings find seven times as probable.}{fig:wallwidth}
+\two
+
+\section{Checks}
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\columnwidth}>{\raggedright\arraybackslash}p{0.61\columnwidth}@{}}\toprule
+Check & Result\\\midrule
+the first version, run again & the same wall to 10 digits\\\addlinespace[3pt]
+the short code against the first, longer code, which uses other formulas & all 35 shares of the table in Section~4 (seven cases, five models) agree within 0.1 percentage points; the wall of the real plate agrees within 0.0001\\\addlinespace[3pt]
+Gibbs sampling and NUTS (PyMC) against the sum over the list & for the model with the noise level unknown, the wall differs by about 0.03 posterior standard deviations at most; 2\,s and 61\,s against 0.06\,s for the sum\\\addlinespace[3pt]
+the published example [3] & our own solver gives the authors' matrix to 14 digits; the formula gives the intervals of their sampler, with the differences stated below\\\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{The published example.} Alghamdi et al.~[3] infer the initial temperature of a rod from noisy temperatures at a
+later time, with 50\,000 samples for each of four cases. Their code was run again here. The model is linear and normal, so the formula of the first version gives
+the same posterior without sampling (Fig.~\ref{fig:published}). In two of the four cases the mean temperature of the samples lies within 0.05 posterior standard deviations of the formula
+everywhere on the rod, and the widths of the 95\,\% intervals agree within 3\,\%. 
+
+The other two cases differ more. With the smallest noise the means differ by up to 0.4 standard deviations. With sensors on half of the rod they differ by up to 0.3, and the interval of the samples is up to 30\,\% narrower where no sensor is.
+The plan allowed 0.2 standard deviations and 10\,\%, so both cases miss a limit.
+There the chain moves rarely: for some unknowns its samples count as only about 20 independent ones, so its own mean is uncertain. The differences are at most 2.4 standard errors of that mean.
+
+The formula needs 0.01\,ms once the matrix is built; the sampling took 23 to 101 minutes. With the larger noise the readings determine 5.1 of the 20 unknowns of this example, and with the smaller noise 7.6. The paper remarks that fewer waves are reconstructed
+with more noise; these two numbers say how many. It is the same idea as the six of fifteen here.
+One difference lies in the paper itself: Eq.~11 gives the sine waves a decay that the authors' code does not use. The code was followed here.
+
+\one
+\widefig{8_published}{0.70}{The published example: the 95\,\% interval of the authors' sampler, run again here, and of the formula.}{fig:published}
+
+\two
+
+\section{What was left out, and what changed after the plan}
+
+The plan was written before the first run (\texttt{PLAN.md}). It kept a change if the made-up plates accepted it. By this
+rule the unknown width and the unknown size would have been kept; the real plate rejected both afterwards. The rule was too weak, because all its
+plates came from the model's own family.
+
+\textbf{Tried and not kept}
+\begin{itemize}
+\item an unknown width and an unknown size (Section~6);
+\item 40 bumps in place of 15 for the wall of sine waves: the share stays at 64\,\% or below;
+\item a prior that links neighbouring wall values and has no width, as in~[1]: safe, but the band is about twice as wide on the real plate and four to five times on the made-up plates, where it holds the true wall far more often than 90\,\%;
+\item a model with all four unknowns at once: right in every case made with bumps, but no better on the walls of sine waves or on the real plate.
+\end{itemize}
+
+\textbf{Changed after the plan}
+\begin{itemize}
+\item the list of noise levels has 80 values in place of 40: with 40, neighbouring values differ by 6\,\%, too coarse for a noise level that the readings determine to 7\,\%;
+\item the list of sizes has 24 values in place of 18;
+\item the sensors are held back in new random groups;
+\item the three methods are compared for the model with the noise level unknown, not for the final model;
+\item not in the short code and not reported here: bumps of width 0.12 and 0.25, the share for a wall averaged over a length of 0.1, and one of the three planned animations.
+\end{itemize}
+
+\textbf{Named and not done.} A model for displaced sensors, for example the approximation error approach of Kaipio and Fox~[2], Section~8.5.
+
+\section{Limits}
+
+\begin{itemize}
+\item The width 0.15 and the size 0.5 are assumptions. The readings cannot test them, and the band depends on them.
+\item The related errors are tested with one form of $K$. Errors related in another way are not covered.
+\item The shares are point by point. The band is not made to hold the whole curve at once.
+\item The other three walls are taken as exactly zero, and the plate as uniform and steady, as in the first version.
+\end{itemize}
+
+\section*{References}
+{\small
+[1] J. Wang, N. Zabaras: Hierarchical Bayesian models for inverse problems in heat conduction. \emph{Inverse Problems} 21 (2005), 183--206.\\{}
+[2] J. P. Kaipio, C. Fox: The Bayesian framework for inverse problems in heat transfer. \emph{Heat Transfer Engineering} 32 (2011), 718--753.\\{}
+[3] A. M. A. Alghamdi et al.: CUQIpy: II. Computational uncertainty quantification for PDE-based inverse problems in Python. \emph{Inverse Problems} 40 (2024), 045010.\\{}
+[4] A. Wirgin: The inverse crime. arXiv:math-ph/0401050 (2004).}
+\one
+\end{document}
