@@ -16,28 +16,28 @@
 \foreach \x/\e in {0.45/0.50,0.80/-0.55,1.15/0.35,1.50/-0.45,1.85/0.60,2.20/-0.40,2.55/0.45}
   \fill[red2] (\x,{1.15+0.45*sin(120*(\x-0.3))+\e}) circle (1.7pt);
 \node[name] at (1.5,2.62) {more noise};
-\node[note] at (1.5,-0.38) {the readings scatter\\more than assumed};
+\node[note] at (1.5,-0.38) {the measurements scatter\\more than assumed};
 \end{scope}
 % 2. related errors
 \begin{scope}[shift={(3.3,0)}]
 \draw[model,domain=0.3:2.7,samples=30,smooth] plot (\x,{1.15+0.45*sin(120*(\x-0.3))});
 \foreach \x/\e in {0.45/0.38,0.80/0.45,1.15/0.30,1.50/-0.32,1.85/-0.45,2.20/-0.36,2.55/0.28}
   \fill[red2] (\x,{1.15+0.45*sin(120*(\x-0.3))+\e}) circle (1.7pt);
-\node[name] at (1.5,2.62) {related errors};
+\node[name] at (1.5,2.62) {correlated errors};
 \node[note] at (1.5,-0.38) {neighbouring sensors\\err in the same way};
 \end{scope}
 % 3. another shape of the wall
 \begin{scope}[shift={(6.6,0)}]
 \draw[model,domain=0.3:2.7,samples=40,smooth] plot (\x,{0.55+1.1*exp(-(\x-1.5)^2/0.55)});
 \draw[truth,domain=0.3:2.7,samples=80,smooth] plot (\x,{0.55+0.95*exp(-(\x-1.5)^2/0.55)+0.22*sin(900*\x)*exp(-(\x-1.5)^2/1.2)});
-\node[name] at (1.5,2.62) {another shape};
-\node[note] at (1.5,-0.38) {the wall has more detail\\than the bumps allow};
+\node[name] at (1.5,2.62) {finer detail};
+\node[note] at (1.5,-0.38) {the wall has more detail\\than the model allows};
 \end{scope}
 % 4. a larger wall
 \begin{scope}[shift={(9.9,0)}]
 \draw[model,domain=0.3:2.7,samples=40,smooth] plot (\x,{0.35+0.75*exp(-(\x-1.5)^2/0.45)});
 \draw[truth,domain=0.3:2.7,samples=40,smooth] plot (\x,{0.35+1.65*exp(-(\x-1.5)^2/0.45)});
-\node[name] at (1.5,2.62) {another size};
+\node[name] at (1.5,2.62) {larger amplitude};
 \node[note] at (1.5,-0.38) {the wall is hotter\\than the prior expects};
 \end{scope}
 % 5. sensors at other places
@@ -45,8 +45,8 @@
 \foreach \i/\j/\a/\b in {0/0/0.10/0.06,1/0/-0.08/0.09,2/0/0.05/-0.11,3/0/-0.11/-0.04,0/1/-0.06/-0.10,1/1/0.11/0.03,2/1/-0.09/0.07,3/1/0.04/0.11,0/2/0.09/-0.07,1/2/-0.10/-0.06,2/2/0.07/0.09,3/2/-0.05/-0.11}{
   \fill[navy] ({0.6+0.6*\i},{0.55+0.6*\j}) circle (1.7pt);
   \fill[red2] ({0.6+0.6*\i+1.5*\a},{0.55+0.6*\j+1.5*\b}) circle (1.7pt);}
-\node[name] at (1.5,2.62) {other places};
-\node[note] at (1.5,-0.38) {the sensors are not\\exactly where we think};
+\node[name] at (1.5,2.62) {displaced sensors};
+\node[note] at (1.5,-0.38) {the sensors are not\\exactly where assumed};
 \end{scope}
 % legend
 \draw[model] (4.9,-1.35) -- (5.5,-1.35); \node[font=\footnotesize,anchor=west] at (5.55,-1.35) {what the model assumes};
